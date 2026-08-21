@@ -441,6 +441,112 @@ Example::
                  min_sec=wlan.SEC_WPA3_ENT, username=username, password=password,
                  band_mode=wlan.MODE_5G_ONLY)
 
+DPP/EasyConnect (ESP32 only)
+--------------------------------
+
+.. note:: These methods are only available on ESP32 builds with EasyConnect/DPP
+   support enabled, the feature is disabled by default to save firmware space.
+   To enable this, your firmware needs to have ``CONFIG_ESP_WIFI_DPP_SUPPORT=y``
+   in the ESP-IDF configuration used to build it.
+
+EasyConnect (also known as Device Provisioning Protocol, ``DPP``), provides a
+way to let a device join a WiFi network by receiving the configuration
+parameters directly from the WiFi router itself.  The specifications define
+several methods to initiate the configuration transmission, including the one
+supported by ESP32 boards, QR Codes.
+
+This allows an ESP32 board to employ a proxy device to inform the WiFi router to
+its presence, providing its MAC address and other information.  A specially
+formatted ASCII string is encoded as a QR Code and then such code has to be
+scanned by a proxy device connected to the network to join, which will forward
+the request to the router.  At that point, if everything goes as expected, the
+board will receive the necessary information to join the chosen WiFi network
+(SSID, password, authentication method, etc.).
+
+.. note:: iOS and iOS-derived devices do not support configuring devices via
+          DPP, as Apple has its own mechanism (and data format to encode as a QR
+          Code) to achieve the same result for devices whose manufacturer
+          enrolled in their (paid) MFi program.  The iOS equivalent is called
+          "Wireless Accessory Configuration", and it is currently not supported
+          by ESP-IDF.
+
+.. method:: WLAN.dpp_start(channels, *, method=WLAN.DPP_METHOD_QR, key=None, info=None)
+
+   Start the DPP configuration procedure and start listening for WiFi
+   configuration packets.  The board needs to be told on which WiFi channels to
+   listen to for configuration packets.
+
+   ``channels`` is a tuple of integers containing the WiFi channel number(s) the
+   ESP32 board will listen on for configuration packets sent by the WiFi router.
+   Please consult `2.4GHz channel numbers`_ and `5GHz channel numbers`_ lists
+   for more information.
+
+   .. note:: There is a limit on how many concurrent channels a device can
+             listen on, and this may vary across the ESP32 MCU product line.  To
+             be on the safe side, try to use as few channels as possible - if
+             the channels count limit is reached, the function will raise an
+             exception.  If you want to be compatible across multiple MCUs,
+             check the value of `WLAN.DPP_MAX_CHANNELS` first.
+
+   ``method`` is the method used to provide the necessary information to the
+   WiFi router.  Currently only `WLAN.DPP_METHOD_QR` is supported (the default
+   value for the argument).
+
+   ``key`` may contain a specific elliptic curve private key used in the
+   handshake process, encoded as a ``bytes`` object.  For the format of this
+   buffer, please check section 4 of the `WiFi EasyConnect specifications`_.
+
+   ``info`` lets you provide extra information to the router, encoded as a
+   ``string`` object of arbitrary length.  As per specifications, only printable
+   7-bit ASCII characters except ``;`` can be present in the ancillary
+   information section.
+
+   The function will return a string containing the ASCII-encoded payload that
+   needs to be encoded as a QR Code to be scanned later.
+
+.. method:: WLAN.dpp_stop()
+
+   Stop the DPP configuration process.  This will be a no-op if no DPP
+   configuration is in progress or if it already concluded (either successfully
+   or with an error condition).
+
+.. method:: WLAN.dpp_state()
+
+   Return a tuple containing the current state of the DPP configuration process.
+   The first value the current state of the process (see further down for the
+   possible values), and the second value is either None or a DPP-specific
+   integer error code as returned by ESP-IDF.
+
+.. data:: WLAN.DPP_MAX_CHANNELS
+
+      This value indicates the maximum number of WiFi channels the device can
+      listen to for DPP connection packets, and may vary between members of the
+      ESP32 MCU product line.
+
+.. data:: WLAN.DPP_METHOD_QR
+
+      This value indicates a DPP configuration method via scanning a QR Code.
+
+.. data:: WLAN.DPP_STATE_IDLE
+          WLAN.DPP_STATE_WAIT
+          WLAN.DPP_STATE_READY
+          WLAN.DPP_STATE_ERROR
+
+      Allowed values for the first element in the tuple returned by
+      ``WLAN.dpp_state()``.
+
+      * ``DPP_STATE_IDLE`` the board is not involved in an EasyConnect
+        configuration procedure at the moment.
+      * ``DPP_STATE_WAIT`` the board is still waiting for the WiFi router to
+        send the necessary configuration information packet.
+      * ``DPP_STATE_READY`` the board did receive the configuration information
+        from the WiFi router, and its WLAN interface is already configured with
+        the necessary information for a call to ``WLAN.connect()`` to join the
+        chosen network.
+      * ``DPP_STATE_ERROR`` the board did not receive any packets within a
+        reasonable time, or that the incoming data was malformed, or that the
+        WiFi router rejected the request.
+
 Constants
 ---------
 
@@ -506,3 +612,6 @@ network interface parameter:
 .. _ESP-IDF Wi-Fi Protocols: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/wifi.html#wi-fi-protocol-mode
 .. _Espressif proprietary "long-range" mode:
 .. _Espressif long-range documentation: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/wifi.html#long-range-lr
+.. _2.4GHz channel numbers: https://en.wikipedia.org/wiki/List_of_WLAN_channels#2.4_GHz_(802.11b/g/n/ax/be/bn)
+.. _5GHz channel numbers: https://en.wikipedia.org/wiki/List_of_WLAN_channels#5_GHz_(802.11a/h/n/ac/ax/be/bn)
+.. _WiFi EasyConnect specifications: https://www.wi-fi.org/system/files/Wi-Fi_Easy_Connect_Specification_v3.0.pdf

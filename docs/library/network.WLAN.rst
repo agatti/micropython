@@ -463,6 +463,9 @@ the request to the router.  At that point, if everything goes as expected, the
 board will receive the necessary information to join the chosen WiFi network
 (SSID, password, authentication method, etc.).
 
+The example at ``examples/esp32/wifi_easyconnect`` shows how to generate a QR
+Code and how to initiate (and respond to) a connection request.
+
 .. note:: iOS and iOS-derived devices do not support configuring devices via
           DPP, as Apple has its own mechanism (and data format to encode as a QR
           Code) to achieve the same result for devices whose manufacturer

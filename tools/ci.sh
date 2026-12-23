@@ -511,6 +511,16 @@ function ci_qemu_build_rv32 {
     make ${MAKEOPTS} -C ports/qemu BOARD=VIRT_RV32 test_natmod
 }
 
+function ci_qemu_build_microbit {
+    make ${MAKEOPTS} -C mpy-cross
+    make ${MAKEOPTS} -C ports/qemu BOARD=MICROBIT submodules
+    make ${MAKEOPTS} -C ports/qemu BOARD=MICROBIT test_full
+
+    # Test building and running native .mpy with armv6m architecture.
+    ci_native_mpy_modules_build armv6m
+    make ${MAKEOPTS} -C ports/qemu BOARD=MICROBIT test_natmod
+}
+
 function ci_qemu_build_rv64 {
     make ${MAKEOPTS} -C mpy-cross
     make ${MAKEOPTS} -C ports/qemu BOARD=VIRT_RV64 submodules

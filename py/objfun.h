@@ -72,7 +72,12 @@ static inline mp_obj_t mp_obj_new_fun_viper(const void *fun_data, const mp_modul
 
 static inline const uint8_t *mp_obj_fun_native_get_prelude_ptr(const mp_obj_fun_bc_t *fun_native) {
     // Obtain a pointer to the start of the function prelude, based on prelude_ptr_index.
-    uintptr_t prelude_ptr_index = ((uintptr_t *)fun_native->bytecode)[0];
+    uintptr_t prelude_ptr_index;
+    #if MICROPY_PY_SAFE_UNALIGNED_READS
+    prelude_ptr_index = ((uintptr_t *)fun_native->bytecode)[0];
+    #else
+    memcpy(&prelude_ptr_index, (void *)fun_native->bytecode, sizeof(uintptr_t));
+    #endif
     const uint8_t *prelude_ptr;
     if (prelude_ptr_index == 0) {
         prelude_ptr = (const uint8_t *)fun_native->child_table;
